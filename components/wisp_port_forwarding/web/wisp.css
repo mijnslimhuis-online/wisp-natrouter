@@ -1,0 +1,75 @@
+/* Loaded inside esp-app's shadow root as well as the fallback document.
+ * Native tab-header and tab-container styles are inherited in the entity column.
+ */
+#wisp-manager {
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+}
+#wisp-manager .tab-header {
+  display: inline-flex;
+  font-weight: 400;
+  padding: .5em 1.5em;
+  border-radius: 12px 12px 0 0;
+  background: rgba(127,127,127,.3);
+  margin-top: 1em;
+  user-select: none;
+}
+#wisp-manager .tab-container {
+  border: 2px solid rgba(127,127,127,.3);
+  border-radius: 0 12px 12px 12px;
+  overflow: hidden;
+}
+#wisp-manager p { margin: .5rem; overflow-wrap: anywhere; }
+#wisp-manager p:empty { display: none; }
+#wisp-manager .wisp-rule {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  align-items: center;
+  padding: .35rem .5rem;
+}
+#wisp-manager .wisp-rule:nth-child(even) { background: rgba(127,127,127,.12); }
+#wisp-manager .wisp-rule span { flex: 1 1 220px; overflow-wrap: anywhere; }
+#wisp-manager form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr));
+  gap: .5rem;
+  align-items: end;
+  padding: .6rem;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid rgba(127,127,127,.3);
+  border-radius: 0;
+}
+#wisp-manager label { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+#wisp-manager input:not([type=checkbox]), #wisp-manager select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgba(127,127,127,.5);
+  border-radius: 4px;
+  padding: .4rem;
+}
+#wisp-manager input[type=checkbox] { align-self: start; accent-color: rgb(3,169,244); }
+#wisp-manager button {
+  cursor: pointer;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgb(3,169,244);
+  font: inherit;
+  font-size: 12.25px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+#wisp-manager button:hover { background: rgba(127,127,127,.2); }
+#wisp-manager button:disabled { opacity: .5; cursor: default; }

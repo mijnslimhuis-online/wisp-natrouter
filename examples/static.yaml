@@ -1,0 +1,18 @@
+# Merge into an existing ESPHome device configuration.
+external_components:
+  - source:
+      type: local
+      path: local_components
+    components: [wisp_port_forwarding, wisp]
+wifi:
+  ssid: !secret upstream_ssid
+  password: !secret upstream_password
+  ap:
+    ssid: WISP Network
+    password: !secret wisp_password
+    ap_mode: wisp
+wisp_port_forwarding:
+  rules:
+    - protocol: TCP
+      internal_ip: 192.168.4.10
+      port: 16053

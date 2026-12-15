@@ -1,0 +1,16 @@
+# Merge into an existing ESPHome device configuration with WiFi WISP enabled.
+web_server:
+  version: 3
+  local: false
+  css_url: ""
+  js_url: ""
+  css_include: local_components/wisp_port_forwarding/web/wisp.css
+  js_include: local_components/wisp_port_forwarding/web/wisp.js
+  auth:
+    username: !secret web_username
+    password: !secret web_password
+wisp_port_forwarding:
+  web_management: true
+  dynamic_configuration:
+    enabled: true
+    restore: true
