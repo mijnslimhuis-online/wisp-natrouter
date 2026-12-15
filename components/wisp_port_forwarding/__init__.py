@@ -186,6 +186,16 @@ async def to_code(config):
     if config["web_management"]:
         from esphome.core import CORE
         web = CORE.config["web_server"]
+        # Resolve assets relative to the loaded component, including Git sources.
+        # Explicit native includes remain supported for existing configurations.
+        for key, resource, filename in (
+            ("css_include", "CSS_INCLUDE", "wisp.css"),
+            ("js_include", "JS_INCLUDE", "wisp.js"),
+        ):
+            if not web.get(key):
+                asset = Path(__file__).resolve().parent / "web" / filename
+                cg.add_define(f"USE_WEBSERVER_{resource}")
+                web_server.add_resource_as_progmem(resource, asset.read_text(encoding="utf-8"))
         if web.get("local") or use_offline_index(config, web):
             # Reuse the installed ESPHome frontend, not a separately maintained copy.
             # The gzip variant is available even when native compression is Brotli.
@@ -197,13 +207,20 @@ async def to_code(config):
             if "</head>" not in page.lower():
                 raise cv.Invalid("Native ESPHome V3 index has no closing head tag")
             # Native ESPHome already gzip-compresses both include resources.
-            assets = ""
-            if web.get("css_include"):
-                assets += '<link rel="stylesheet" href="/0.css">'
-            if web.get("js_include"):
-                assets += '<script defer src="/0.js"></script>'
+            assets = '<link rel="stylesheet" href="/0.css"><script defer src="/0.js"></script>'
             page = re.sub(r"</head>", lambda m: assets + m.group(0), page, count=1, flags=re.IGNORECASE)
             data = gzip.compress(page.encode("utf-8"), mtime=0)
+            array = cg.extern_progmem_array("WISP_LOCAL_INDEX_DATA", cg.uint8, list(data))
+            index = cg.new_Pvariable(config["local_index_id"])
+            await cg.register_component(index, {})
+            cg.add(index.set_page(array, len(data)))
+        elif not web.get("css_include") or not web.get("js_include"):
+            # Native hosted index was generated without the automatic include tags.
+            # Reuse its HTML builder with a copy of the configuration.
+            hosted = dict(web)
+            hosted.setdefault("css_include", "wisp.css")
+            hosted.setdefault("js_include", "wisp.js")
+            data = gzip.compress(web_server.build_index_html(hosted).encode("utf-8"), mtime=0)
             array = cg.extern_progmem_array("WISP_LOCAL_INDEX_DATA", cg.uint8, list(data))
             index = cg.new_Pvariable(config["local_index_id"])
             await cg.register_component(index, {})

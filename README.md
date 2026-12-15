@@ -138,7 +138,7 @@ The total rule capacity is 32, including static and dynamic rules.
 
 ## Web management and persistent rules
 
-For a fully offline ESPHome V3 frontend with the WISP panel, use the configuration below. The current version requires local copies of the WISP CSS and JavaScript files even when the components are installed from GitHub. Automatic asset registration is planned before the tagged release.
+For a fully offline ESPHome V3 frontend with the WISP panel, use the configuration below. The bundled WISP CSS and JavaScript are registered automatically when `web_management: true`, for both GitHub and local component installations. No manual asset downloads or include paths are required.
 
 ```yaml
 web_server:
@@ -146,8 +146,6 @@ web_server:
   local: false
   css_url: ""
   js_url: ""
-  css_include: "local_components/wisp_port_forwarding/web/wisp.css"
-  js_include: "local_components/wisp_port_forwarding/web/wisp.js"
   auth:
     username: !secret web_username
     password: !secret web_password

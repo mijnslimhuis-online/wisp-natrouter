@@ -1,8 +1,9 @@
 # Merge into an existing ESPHome device configuration.
 external_components:
   - source:
-      type: local
-      path: local_components
+      type: git
+      url: https://github.com/mijnslimhuis-online/wisp-natrouter
+      ref: main
     components: [wisp_port_forwarding, wisp]
 wifi:
   ssid: !secret upstream_ssid
