@@ -33,11 +33,9 @@ external_components:
   - source:
       type: git
       url: https://github.com/mijnslimhuis-online/wisp-natrouter
-      ref: main
+      ref: v1.0.0
     components: [wisp_port_forwarding, wisp]
 ```
-
-Once the v1.0.0 tag is published, use `ref: v1.0.0` to pin the release.
 
 ### Option 2 — Local components
 
@@ -286,10 +284,6 @@ WISP NAT Router has been compiled successfully for ESP32-S3 Mini and ESP32-C3 us
 Hardware validation covers static and dynamic TCP/UDP forwarding, outbound NAT, MAC-bound destinations, DHCP and passive ARP discovery, conflict handling, local web management, persistent configuration, hidden SSID operation, Home Assistant diagnostics and recovery after network interruptions. All 20 functional Arduino regression checks passed on ESP32-C3.
 
 Both platforms passed 24-hour stability testing under ESP-IDF, and ESP32-C3 also passed a 24-hour stability test under Arduino. Recorded diagnostic snapshots showed no skipped reconciliations or reconciliation/ARP queue failures during the reported test periods, and no evidence of progressive memory loss or fragmentation.
-
-### Extended stability validation
-
-Extended 72-hour stability testing is planned on ESP32-S3 Mini (ESP-IDF) and ESP32-C3 (Arduino). The 24-hour results above are confirmed; final 72-hour results have not yet been recorded.
 
 These tests provide confidence on the tested hardware and framework combinations, but do not establish universal compatibility or prove the absence of all defects. Validate the component on your own hardware and network before relying on it in production.
 
