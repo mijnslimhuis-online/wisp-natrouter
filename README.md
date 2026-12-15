@@ -12,21 +12,36 @@ The validated ESPHome version is 2026.11.2. Compatibility with other versions is
 
 ## Features
 
-- TCP and UDP forwarding to downstream IPv4 addresses or MAC addresses.
-- Static YAML rules and optional dynamic rules managed through the ESPHome V3 web interface.
-- Optional persistent dynamic configuration, local service port protection and conflict detection.
+- TCP and UDP port forwarding to downstream IPv4 addresses, with optional MAC-based identification and automatic destination IP resolution.
+- Static port forwarding rules defined in the ESPHome YAML configuration.
+- Optional persistent dynamic port forwarding configuration managed through the integrated ESPHome V3 web interface.
+- Dynamic configuration with local service port protection, input validation and forwarding conflict detection. Static rules are also validated and included in conflict detection.
 - Connected-client discovery using DHCP and passive ARP information.
-- Optional hidden access point SSID and native ESPHome AP switch.
+- Optional hidden access point SSID.
+- Native ESPHome switch for enabling and disabling the WISP access point.
 - Optional Home Assistant diagnostic sensors and performance diagnostics.
 - Fully local web management without external frontend dependencies when configured as below.
 
 ## Requirements and installation
 
-Use an ESP32 with WiFi upstream and `wifi.ap.ap_mode: wisp`. ESP-IDF and ESPHome's ESP-IDF-backed Arduino framework are supported; standalone Arduino builds are not supported. Ethernet and modem upstreams are not supported.
+Use an ESP32 with WiFi upstream and `wifi.ap.ap_mode: wisp`. ESP-IDF and ESPHome's ESP-IDF-backed Arduino framework are supported, standalone Arduino builds are not. WISP NAT Router uses a WiFi station connection as its upstream network interface and a WiFi access point for downstream clients. Ethernet and modem components cannot be configured alongside this component in the current version.
 
-Copy both `components/wisp_port_forwarding` and `components/wisp` into a directory named `local_components` alongside your device YAML. The second component provides the native switch and sensor platforms.
+### Option 1 — GitHub repository (recommended)
 
-The following examples are additions to an existing ESPHome device configuration. Merge them into existing YAML sections rather than duplicating keys.
+```yaml
+external_components:
+  - source:
+      type: git
+      url: https://github.com/mijnslimhuis-online/wisp-natrouter
+      ref: main
+    components: [wisp_port_forwarding, wisp]
+```
+
+Once the v1.0.0 tag is published, use `ref: v1.0.0` to pin the release.
+
+### Option 2 — Local components
+
+Copy both `components/wisp_port_forwarding` and `components/wisp` into a directory named `local_components` alongside your device YAML, or create a symbolic link named `local_components` to the `components` directory of a locally cloned repository.
 
 ```yaml
 external_components:
@@ -34,7 +49,15 @@ external_components:
       type: local
       path: local_components
     components: [wisp_port_forwarding, wisp]
+```
 
+Both installation methods require both components. The `wisp` component provides the native switch and sensor platforms.
+
+### Basic configuration
+
+The following examples are additions to an existing ESPHome device configuration. Merge them into existing YAML sections rather than duplicating keys.
+
+```yaml
 wifi:
   ssid: !secret upstream_ssid
   password: !secret upstream_password
@@ -89,13 +112,13 @@ wisp_port_forwarding:
       port: 5000
 ```
 
-ESPHome API, OTA and web server port settings change the actual listening port of the destination device. Preserve that port through the WISP router unless intentional translation is required.
+ESPHome API, OTA and web server port settings determine the actual listening ports of the downstream device. The internal port of a forwarding rule must match the destination service's listening port. The external port may differ.
 
 IP-bound rules do not depend on client presence. MAC-bound rules resolve the current client address and become inactive when the client cannot be resolved. DHCP information takes precedence over passive ARP discovery. Static-IP clients may need to generate traffic before their address can be learned; ARP entries may expire, and ambiguous addresses are not selected automatically.
 
 ### Port reservations and conflicts
 
-Local web server, native API and ESPHome OTA listening ports are automatically reserved using their configured TCP ports. Additional reservations can be configured:
+To prevent forwarding rules from interfering with services running on the WISP router itself, its configured web server, native API and ESPHome OTA TCP listening ports are automatically reserved. These reservations apply only to external forwarding ports, not to internal destination ports. Additional reservations can be configured:
 
 ```yaml
 wisp_port_forwarding:
@@ -107,7 +130,7 @@ wisp_port_forwarding:
     restore: true
 ```
 
-Reservations apply to external ports, not destination ports. They are protocol-specific. Static rules using reserved ports fail validation; conflicting restored dynamic rules remain visible but inactive.
+Reservations are protocol-specific. Static rules using reserved ports fail validation; conflicting restored dynamic rules remain visible but inactive.
 
 The native lwIP port mapping implementation supports only one external mapping per protocol and resolved internal IP/port endpoint. Two external ports targeting the same internal endpoint cannot reliably coexist, even when one rule uses a MAC and the other an IP. Static rules take precedence over dynamic rules; conflicting rules are not installed. Disabling or deleting the winning dynamic rule allows an eligible conflicting rule to become active.
 
@@ -115,7 +138,7 @@ The total rule capacity is 32, including static and dynamic rules.
 
 ## Web management and persistent rules
 
-For a fully offline ESPHome V3 frontend with the WISP panel, use:
+For a fully offline ESPHome V3 frontend with the WISP panel, use the configuration below. The current version requires local copies of the WISP CSS and JavaScript files even when the components are installed from GitHub. Automatic asset registration is planned before the tagged release.
 
 ```yaml
 web_server:
@@ -271,6 +294,16 @@ Both platforms passed 24-hour stability testing under ESP-IDF, and ESP32-C3 also
 Extended 72-hour stability testing is planned on ESP32-S3 Mini (ESP-IDF) and ESP32-C3 (Arduino). The 24-hour results above are confirmed; final 72-hour results have not yet been recorded.
 
 These tests provide confidence on the tested hardware and framework combinations, but do not establish universal compatibility or prove the absence of all defects. Validate the component on your own hardware and network before relying on it in production.
+
+## Development roadmap
+
+Future development aims to extend routing capabilities beyond WiFi-based upstream connections. Planned features, in priority order:
+
+1. **Ethernet upstream support** — routing and NAT between a wired Ethernet connection and the downstream WiFi access point.
+2. **Basic firewall and traffic filtering** — optional access control for routed traffic, forwarded services and the router itself, designed for the resource constraints of ESP32 devices. This is a prerequisite for cellular support.
+3. **Cellular modem upstream support** — routing and NAT between a cellular data connection and the downstream WiFi access point, with secure defaults for inbound traffic.
+
+These extensions aim to retain existing WiFi routing, forwarding, client identification, persistence, web management and diagnostics. Ethernet is the first development target for v1.1.0; subsequent features depend on feasibility and validation. No release dates are promised.
 
 ## License and contributions
 
