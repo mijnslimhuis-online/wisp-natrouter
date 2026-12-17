@@ -283,9 +283,27 @@ WISP NAT Router has been compiled successfully for ESP32-S3 Mini and ESP32-C3 us
 
 Hardware validation covers static and dynamic TCP/UDP forwarding, outbound NAT, MAC-bound destinations, DHCP and passive ARP discovery, conflict handling, local web management, persistent configuration, hidden SSID operation, Home Assistant diagnostics and recovery after network interruptions. All 20 functional Arduino regression checks passed on ESP32-C3.
 
-Both platforms passed 24-hour stability testing under ESP-IDF, and ESP32-C3 also passed a 24-hour stability test under Arduino. Recorded diagnostic snapshots showed no skipped reconciliations or reconciliation/ARP queue failures during the reported test periods, and no evidence of progressive memory loss or fragmentation.
+Both platforms passed 24-hour stability tests under ESP-IDF. Validate the component on your own hardware and network before relying on it in production.
 
-These tests provide confidence on the tested hardware and framework combinations, but do not establish universal compatibility or prove the absence of all defects. Validate the component on your own hardware and network before relying on it in production.
+### ESP32-C3 stability benchmark
+
+An ESP32-C3 running ESPHome’s ESP-IDF-backed Arduino framework exceeded the 72-hour uptime target in daily use. The final snapshot recorded **77 h 59 min 05 s of continuous device uptime**. The exact firmware revision was not recorded, so this run serves as a reference for future regression tests.
+
+| Metric | Recorded value |
+|---|---:|
+| Port mapping reconciliations | 9,381 |
+| Skipped reconciliations | 0 |
+| Reconciliation queue failures | 0 |
+| ARP queue failures | 0 |
+| Maximum DHCP lookup time | 1 ms |
+| Maximum reconciliation time | 1.155 ms |
+| JSON snapshots | 4,693 |
+| Maximum JSON build time | 3.548 ms |
+| Free heap at final snapshot | 149,892 bytes |
+| Minimum free heap | 94,840 bytes |
+| Largest free block at final snapshot | 114,688 bytes |
+
+During the run, the router’s web interface was temporarily unreachable. A forwarded web service and ESPHome logs remained accessible during the check. Web access recovered after the device moved to a closer upstream access point, without a reboot. The cause was not isolated.
 
 ## Development roadmap
 
