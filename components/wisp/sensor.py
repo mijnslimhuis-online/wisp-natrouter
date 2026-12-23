@@ -6,6 +6,8 @@ from esphome.components.wisp_port_forwarding import WispPortForwarding
 
 DEPENDENCIES = ["wisp_port_forwarding"]
 CONF_PARENT = "wisp_port_forwarding_id"
+# Positional ABI with publish_count_ in the C++ component. Append or reorder
+# only together with the slots in the parent and both publishers.
 COUNTERS = (
     "connected_clients", "configured_forwards", "active_forwards",
     "inactive_forwards", "disabled_forwards", "conflicting_forwards",
@@ -25,6 +27,7 @@ CONFIG_SCHEMA = cv.All(cv.Schema({
 
 
 async def to_code(config):
+    """Bind requested numeric entities to the parent using stable COUNTERS indices."""
     parent = await cg.get_variable(config[CONF_PARENT])
     for index, key in enumerate(COUNTERS):
         if key in config:

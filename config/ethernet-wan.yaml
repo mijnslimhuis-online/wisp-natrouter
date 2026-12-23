@@ -1,0 +1,76 @@
+# Ethernet is the DHCP client. Flash over USB before connecting the uplink.
+# Define wisp_password in secrets.yaml. Keep Ethernet outside 192.168.77.0/24.
+esphome:
+  name: wisp-ethernet-wan
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+    version: 5.5.6
+
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG
+
+ethernet:
+  type: W5500
+  clk_pin: GPIO13
+  mosi_pin: GPIO11
+  miso_pin: GPIO12
+  cs_pin: GPIO14
+  interrupt_pin: GPIO10
+  reset_pin: GPIO9
+
+wifi:
+  reboot_timeout: 0s
+  ap:
+    ssid: "WISP Network"
+    password: !secret wisp_password
+    ap_mode: wisp
+    # Leave DNS automatic to test delayed Ethernet startup.
+    manual_ip:
+      static_ip: 192.168.77.1
+      gateway: 192.168.77.1
+      subnet: 255.255.255.0
+
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [wisp_port_forwarding, wisp]
+
+network:
+  enable_ipv6: false
+
+switch:
+  - platform: wisp
+    name: WISP Access Point
+    restore_mode: ALWAYS_ON
+
+web_server:
+  version: 3
+  local: false
+  js_url: ""
+  css_url: ""
+  auth:
+    type: digest
+    username: wisp
+    password: !secret wisp_web_password
+
+wisp_port_forwarding:
+  performance_diagnostics: false
+  dynamic_configuration:
+    enabled: true
+    restore: false
+  web_management: true
+  reconciliation_interval: 5s
+  client_update_interval: 2s
+
+text_sensor:
+  - platform: wisp
+    forward_status:
+      name: WISP Forwards
+    client_status:
+      name: WISP Clients

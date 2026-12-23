@@ -16,6 +16,7 @@ CONFIG_SCHEMA = switch.switch_schema(
 
 
 async def to_code(config):
+    """Create the configured AP switch and let the parent restore it during setup."""
     # ESPHome resolves the parent ID before its runtime setup is executed.
     parent = await cg.get_variable(config[CONF_WISP_PORT_FORWARDING_ID])
     var = await switch.new_switch(config)

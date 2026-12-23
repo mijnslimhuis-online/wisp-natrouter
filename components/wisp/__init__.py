@@ -1,1 +1,1 @@
-"""ESPHome platform namespace for the native WISP AP switch."""
+"""ESPHome entity platforms for WISP diagnostics and downstream AP control."""

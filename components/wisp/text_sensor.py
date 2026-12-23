@@ -17,6 +17,7 @@ CONFIG_SCHEMA = cv.All(cv.Schema({
 
 
 async def to_code(config):
+    """Attach only the requested status entities to the resolved forwarding parent."""
     parent = await cg.get_variable(config[CONF_PARENT])
     if "forward_status" in config:
         var = await text_sensor.new_text_sensor(config["forward_status"])

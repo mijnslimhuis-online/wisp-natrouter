@@ -73,3 +73,9 @@
 }
 #wisp-manager button:hover { background: rgba(127,127,127,.2); }
 #wisp-manager button:disabled { opacity: .5; cursor: default; }
+
+#wisp-manager [hidden] { display: none !important; }
+#wisp-manager .wisp-dhcp { border-top: 1px solid rgba(127,127,127,.3); padding: .6rem; }
+#wisp-manager .wisp-dhcp p { margin: .4rem 0; font-size: .9em; }
+#wisp-manager .wisp-dhcp form { padding: .6rem 0; }
+#wisp-manager .wisp-rule small { overflow-wrap: anywhere; }

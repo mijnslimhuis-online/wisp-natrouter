@@ -1,6 +1,24 @@
 # WISP NAT Router
 
-An ESPHome external component by MijnSlimHuis for managing IPv4 port forwarding on ESP32 devices using native WiFi WISP mode. No ESPHome or lwIP fork is required.
+ESPHome components by MijnSlimHuis for IPv4 routing and for connecting a single wired client to WiFi. Choose one mode per firmware image.
+
+| Mode | Upstream | Downstream | Example |
+| --- | --- | --- | --- |
+| WISP NAT | WiFi station | WiFi AP | [ESP32-C3](config/wifi.yaml) |
+| Ethernet WAN (experimental) | W5500 DHCP client | WiFi AP | [ESP32-S3](config/ethernet-wan.yaml) |
+| Ethernet LAN (experimental) | WiFi station | W5500 with DHCP server | [ESP32-S3](config/ethernet-lan.yaml) |
+| Single Client Bridge (experimental) | WiFi station | One wired device on the upstream subnet | [ESP32-S3](config/single-client-bridge.yaml) |
+
+Use NAT for a separate subnet with explicit TCP/UDP forwards. Use the [bridge](components/single_client_bridge/README.md) for one directly attached IPv4 client that needs its own upstream DHCP lease. The bridge has a separate management IP. Open it from another upstream device.
+
+## Upgrading from v1.0.0
+
+**Configuration compatibility change.** Before switching the Git ref, check every enabled WISP service. Existing configurations with missing credentials will fail validation.
+
+- Set `web_server.auth.username` and `web_server.auth.password` even if `web_management` is off.
+- For the native API, set a static `api.encryption.key`.
+- For each native ESPHome OTA listener, supply a password or explicitly require encryption. With a static API key, `encryption: {}` under the OTA entry inherits that key in ESPHome 2026.11.2.
+- These services are optional. Keep an existing working firmware image and its configuration for recovery. Record dynamic rules and reservations before changing firmware. To roll back, restore the previous YAML and matching firmware or rebuild from the previous tag. Avoid erasing flash.
 
 ## Development and AI collaboration
 
@@ -24,7 +42,9 @@ The validated ESPHome version is 2026.11.2. Compatibility with other versions is
 
 ## Requirements and installation
 
-Use an ESP32 with WiFi upstream and `wifi.ap.ap_mode: wisp`. ESP-IDF and ESPHome's ESP-IDF-backed Arduino framework are supported, standalone Arduino builds are not. WISP NAT Router uses a WiFi station connection as its upstream network interface and a WiFi access point for downstream clients. Ethernet and modem components cannot be configured alongside this component in the current version.
+The examples target ESPHome 2026.11.2 and ESP-IDF 5.5.6. Use ESP32-S3 with a W5500 for the wired examples. The stable DHCP pool and Single Client Bridge depend on this exact IDF version. The bridge uses ESP-IDF network hooks and supports untagged IPv4 and ARP only. Do not combine it with the router components.
+
+The examples use a local checkout with the repository directory structure. For Git-based builds, replace the local source with the Git source below and keep the component list from your selected example. Define the example's `!secret` values in your own secrets file. The examples contain no working credentials.
 
 ### Option 1 — GitHub repository (recommended)
 
@@ -33,13 +53,13 @@ external_components:
   - source:
       type: git
       url: https://github.com/mijnslimhuis-online/wisp-natrouter
-      ref: v1.0.0
+      ref: v1.1.0
     components: [wisp_port_forwarding, wisp]
 ```
 
 ### Option 2 — Local components
 
-Copy both `components/wisp_port_forwarding` and `components/wisp` into a directory named `local_components` alongside your device YAML, or create a symbolic link named `local_components` to the `components` directory of a locally cloned repository.
+Copy the component directories listed in your selected example (for WiFi NAT, `components/wisp_port_forwarding` and `components/wisp`) into a directory named `local_components` alongside your device YAML, or create a symbolic link named `local_components` to the `components` directory of a locally cloned repository.
 
 ```yaml
 external_components:
@@ -49,9 +69,35 @@ external_components:
     components: [wisp_port_forwarding, wisp]
 ```
 
-Both installation methods require both components. The `wisp` component provides the native switch and sensor platforms.
+For NAT, `wisp` provides the switch and sensor platforms. Include `wisp_ethernet_lan` for wired LAN. For bridge mode, select only `single_client_bridge`.
 
-### Basic configuration
+### Ethernet routing
+
+Ethernet WAN uses AP-only WiFi. Ethernet LAN requires one WiFi station, no AP and `network.priority: [wifi, ethernet]`. Use a separate segment with no other DHCP server. The wired LAN configuration fixes the gateway at 192.168.77.1/24. Use a different subnet upstream.
+
+The Ethernet LAN example enables a lease cache, a 16-address stable pool (.2 through .17) and authenticated web reservations. Use .18 through .254 for static addresses in this example. Stored hints can become stale, especially after power loss. A silent static host inside the pool can cause a collision. Check for duplicate assignments before relying on a reservation.
+
+For fixed reservations, add entries to `wisp_ethernet_lan.reservations` with `mac_address`, `ip_address` and an optional `hostname`. YAML reservations take precedence. The AP switch and hidden AP setting apply only to modes with a downstream AP.
+
+### DHCP reservations on the WiFi AP
+
+On ESPHome 2026.11.2 with ESP-IDF 5.5.6, authenticated WISP web management automatically includes **DHCP reservations** for WiFi AP clients, including hidden APs and Ethernet uplinks. Choose **Reserve** next to a client or **Add reservation** to enter a MAC manually. Select an unused address within the displayed pool. The optional hostname is a label. Save, then renew DHCP or reconnect the client. A live lease owned by another device can delay the change.
+
+The existing AP pool runs from the AP address plus 99 through plus 109. For example, 192.168.4.1 uses 192.168.4.100–110. The examples use 192.168.77.1 and therefore 192.168.77.100–110. The pool must fit the subnet and stay within the same /24. Reserving an address does not increase the AP station limit. Use a stable client MAC for this SSID.
+
+AP reservations survive reboot independently of `dynamic_configuration.restore`. A different AP pool does not import the old entries. The Ethernet LAN editor uses its own settings and storage. Single Client Bridge clients obtain leases from the upstream DHCP server.
+
+### Which settings survive a restart?
+
+| Example | DHCP reservations | Dynamic forwarding rules |
+| --- | --- | --- |
+| [WiFi NAT](config/wifi.yaml) and [Ethernet WAN](config/ethernet-wan.yaml) | Saved by the AP editor | Cleared on restart in both examples |
+| [Ethernet LAN](config/ethernet-lan.yaml) | Saved by the LAN editor, with YAML entries taking precedence | Restored |
+| [Single Client Bridge](config/single-client-bridge.yaml) | Configure on the upstream DHCP server | No NAT rules |
+
+To keep dynamic rules in the WiFi or Ethernet WAN example, change the existing `wisp_port_forwarding.dynamic_configuration.restore` value from `false` to `true` before adding rules. This setting is independent of DHCP reservations.
+
+### Basic WiFi NAT configuration
 
 The following examples are additions to an existing ESPHome device configuration. Merge them into existing YAML sections rather than duplicating keys.
 
@@ -80,7 +126,9 @@ Connect to the WISP device's upstream station IP on port 16053 to reach the down
 | `rules` | Empty | Static forwarding rules. |
 | `hidden_ssid` | `false` | Hide the WISP access point SSID. |
 | `dynamic_configuration` | Not enabled | Enable runtime rule management and optional restoration. |
-| `web_management` | `false` | Add the WISP management panel to web server V3. Requires dynamic configuration. |
+| `web_management` | `false` | Add the WISP management panel to authenticated web server V3. Requires dynamic configuration. |
+| `web_reservations` | Automatic | WiFi AP only. Set false to disable. Set true to require a supported pool, web management and ESP-IDF 5.5.6. Automatic mode warns and skips the editor on incompatible builds. |
+| `probe_missing_arp` | `false` | Optional ARP checks for missing wired LAN neighbors. |
 | `offline_index` | Automatic | Supply the local V3 frontend when local is false and both frontend URLs are empty. |
 | `reserved_ports` | Empty | Additional protocol-specific external port reservations. |
 | `client_update_interval` | `3s` | Connected-client inventory refresh interval. |
@@ -161,6 +209,8 @@ The WISP panel allows adding, editing, enabling, disabling and deleting dynamic 
 
 With `restore: true` (default when dynamic configuration is enabled), dynamic rules are stored using ESPHome preferences and restored after reboot. Storage follows ESPHome's preference write scheduling; allow time for persistence before removing power. With `restore: false`, dynamic changes are not persisted by this component.
 
+To move a rule from YAML to the panel, record its protocol, external port, destination and internal port. Remove the static rule, build and install the new configuration, then add the rule in the panel. Expect an interruption until the rule is active again. Test from another device on the uplink network and repeat after a restart.
+
 The panel displays connected clients, rule status and optional performance diagnostics. Client names and persistent aliases are not currently implemented.
 
 ## Optional hidden SSID
@@ -195,6 +245,8 @@ ESPHome owns initial AP configuration and station connectivity. The switch waits
 The switch is not a security isolation mechanism or a guarantee that the AP never starts during boot.
 
 ## Home Assistant diagnostics
+
+The three NAT examples omit `api:` and `ota:`. For Home Assistant, add the [encrypted API configuration](#router-availability-and-automatic-recovery) and connect the ESPHome integration to the router's uplink address. The WiFi example exposes **WISP Access Point**, **WISP Clients** and **WISP Forwards**. Check client and rule changes from the upstream network so you can switch the AP back on. The [bridge example](components/single_client_bridge/README.md#home-assistant-and-diagnostics) already includes the encrypted API and OTA.
 
 Numeric sensors are recommended for Home Assistant history, dashboards and automations. All are optional.
 
@@ -257,6 +309,8 @@ For a router that must remain independent of Home Assistant availability, disabl
 
 ```yaml
 api:
+  encryption:
+    key: !secret wisp_api_key
   reboot_timeout: 0s
 ```
 
@@ -264,6 +318,8 @@ Alternatively, retain automatic recovery with a timeout longer than the expected
 
 ```yaml
 api:
+  encryption:
+    key: !secret wisp_api_key
   reboot_timeout: 30min
 ```
 
@@ -275,9 +331,22 @@ Choose the timeout according to your availability and recovery requirements. Dis
 
 Forwarded services become accessible from the upstream network. Keep native API encryption, OTA authentication and web server authentication enabled where applicable. Do not expose the management interface or forwarded services to the public Internet. Web management uses the native web server handler infrastructure; do not treat HTTP authentication as encrypted transport.
 
-Only IPv4, TCP and UDP over WiFi upstream are supported. No source-address filtering is provided. A hidden SSID is not access control. MAC addresses can be spoofed; MAC-bound forwarding is an address resolution convenience, not client authentication.
+Port forwarding supports IPv4 TCP and UDP. The router has no source-address filter. Treat MAC addresses as client selection hints. Keep the wired port physically controlled.
 
 ## Validation and compatibility
+
+All four examples compiled with ESPHome 2026.11.2 and ESP-IDF 5.5.6. Hardware checks during the v1.1.0 release cycle used device-specific configurations, including optional services.
+
+| Mode | Hardware checks |
+| --- | --- |
+| WiFi NAT on ESP32-C3 | DHCP reservation and address assignment across restart, TCP and UDP forwarding, moving a YAML rule to the panel and restoring it after restart, OTA, Home Assistant AP control, client and forward status, and reconnection after restart |
+| Ethernet LAN on Waveshare | DHCP reservations retained after restart |
+| Single Client Bridge on Waveshare | BOOT pairing reset, Home Assistant connection at the management IP, uptime updates and continued access during cable removal and reconnection |
+| Ethernet WAN | Build verified only. End-to-end routing and recovery after cable loss still need hardware testing. |
+
+The wired modes remain experimental. See [community testing](CONTRIBUTING.md#community-testing) for scenarios that still need coverage. The older WiFi results below do not establish endurance for the wired modes.
+
+### Earlier WiFi NAT tests
 
 WISP NAT Router has been compiled successfully for ESP32-S3 Mini and ESP32-C3 using both ESP-IDF and ESPHome's ESP-IDF-backed Arduino framework with ESPHome 2026.11.2.
 
@@ -307,13 +376,7 @@ During the run, the router’s web interface was temporarily unreachable. A forw
 
 ## Development roadmap
 
-Future development aims to extend routing capabilities beyond WiFi-based upstream connections. Planned features, in priority order:
-
-1. **Ethernet upstream support** — routing and NAT between a wired Ethernet connection and the downstream WiFi access point.
-2. **Basic firewall and traffic filtering** — optional access control for routed traffic, forwarded services and the router itself, designed for the resource constraints of ESP32 devices. This is a prerequisite for cellular support.
-3. **Cellular modem upstream support** — routing and NAT between a cellular data connection and the downstream WiFi access point, with secure defaults for inbound traffic.
-
-These extensions aim to retain existing WiFi routing, forwarding, client identification, persistence, web management and diagnostics. Ethernet is the first development target for v1.1.0; subsequent features depend on feasibility and validation. No release dates are promised.
+Future work may include firewall rules and cellular uplinks. Neither is included in this release.
 
 ## License and contributions
 

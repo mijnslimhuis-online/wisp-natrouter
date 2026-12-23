@@ -1,0 +1,95 @@
+# Waveshare ESP32-S3-ETH, direct cable to one isolated test device.
+substitutions:
+  management_ip: !secret bridge_management_ip
+  gateway_ip: !secret bridge_gateway_ip
+  prefix_length: !secret bridge_netmask
+  # ESPHome wifi.manual_ip.subnet requires a dotted IPv4 mask.
+  masks_by_prefix:
+    "1": "128.0.0.0"
+    "2": "192.0.0.0"
+    "3": "224.0.0.0"
+    "4": "240.0.0.0"
+    "5": "248.0.0.0"
+    "6": "252.0.0.0"
+    "7": "254.0.0.0"
+    "8": "255.0.0.0"
+    "9": "255.128.0.0"
+    "10": "255.192.0.0"
+    "11": "255.224.0.0"
+    "12": "255.240.0.0"
+    "13": "255.248.0.0"
+    "14": "255.252.0.0"
+    "15": "255.254.0.0"
+    "16": "255.255.0.0"
+    "17": "255.255.128.0"
+    "18": "255.255.192.0"
+    "19": "255.255.224.0"
+    "20": "255.255.240.0"
+    "21": "255.255.248.0"
+    "22": "255.255.252.0"
+    "23": "255.255.254.0"
+    "24": "255.255.255.0"
+    "25": "255.255.255.128"
+    "26": "255.255.255.192"
+    "27": "255.255.255.224"
+    "28": "255.255.255.240"
+    "29": "255.255.255.248"
+    "30": "255.255.255.252"
+
+esphome:
+  name: wired-client
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [single_client_bridge]
+single_client_bridge:
+  client_mac: learn_once
+  ethernet:
+    type: W5500
+    interface: spi2
+    clk_pin: GPIO13
+    mosi_pin: GPIO11
+    miso_pin: GPIO12
+    cs_pin: GPIO14
+    interrupt_pin: GPIO10
+    # For polling, remove interrupt_pin and uncomment the next line.
+    # polling_interval: 10ms
+    reset_pin: GPIO9
+    clock_speed: 20MHz
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+    version: 5.5.6
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+network:
+  enable_ipv6: false
+wifi:
+  ssid: !secret upstream_ssid
+  password: !secret upstream_password
+  hidden: false
+  power_save_mode: none
+  reboot_timeout: 0s
+  manual_ip:
+    static_ip: ${management_ip}
+    gateway: ${gateway_ip}
+    subnet: ${masks_by_prefix[prefix_length | string]}
+    dns1: ${gateway_ip}
+api:
+  encryption:
+    key: !secret wisp_api_key
+  reboot_timeout: 0s
+ota:
+  - platform: esphome
+    encryption: {}  # Require encryption using the static API key.
+web_server:
+  version: 3
+  auth:
+    type: digest
+    username: wisp
+    password: !secret wisp_web_password
+sensor:
+  - platform: uptime
+    name: Bridge uptime
